@@ -3,6 +3,7 @@
 //
 //   GET  /api/data                      -> { people: { "<PID>": { ...answers, updatedAt } } }
 //   POST /api/data  { people: { ... } } -> saves the given people's answers
+//                                          (reviews marked as transferred are left unchanged and listed in "skipped")
 //
 // Optional: set an EDIT_KEY environment variable in Vercel to require a passcode for saving.
 import { neon } from "@neondatabase/serverless";
@@ -64,8 +65,16 @@ export default async function handler(req, res) {
       if (!entries.length) return res.status(400).json({ error: "Nothing to save" });
       if (entries.length > MAX_PEOPLE_PER_SAVE) return res.status(413).json({ error: "Too many people in one save" });
 
-      const saved = {};
+      // Reviews the admin marked as transferred are final: their answers can't be changed any more.
+      let transferred = new Set();
+      try {
+        transferred = new Set((await sql`SELECT pid FROM review_links
+          WHERE transferred_at IS NOT NULL AND pid = ANY(${entries.map(([pid]) => pid)}::text[])`).map(r => r.pid));
+      } catch { /* no links table yet: nothing is transferred */ }
+
+      const saved = {}, skipped = [];
       for (const [pid, p] of entries) {
+        if (transferred.has(pid)) { skipped.push(pid); continue; }
         const data = clean(p);
         const [row] = await sql`
           INSERT INTO review_answers (pid, data, updated_at) VALUES (${pid}, ${JSON.stringify(data)}::jsonb, now())
@@ -73,7 +82,7 @@ export default async function handler(req, res) {
           RETURNING updated_at`;
         saved[pid] = new Date(row.updated_at).getTime();
       }
-      return res.status(200).json({ ok: true, saved });
+      return res.status(200).json({ ok: true, saved, skipped });
     }
 
     res.setHeader("Allow", "GET, POST");

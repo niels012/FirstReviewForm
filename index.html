@@ -30,6 +30,7 @@
   --b-new-bg: #f2f4f7;      --b-new: #475467;
   --b-done-bg: #f4f3ff;     --b-done: #5925dc;
   --progress: #2563eb;
+  --chart: #5925dc;   /* "reviews submitted" bars in Daily stats (validated against the light surface) */
   --shadow-sm: 0 1px 2px rgba(16, 24, 40, .05);
   --shadow-md: 0 4px 12px rgba(16, 24, 40, .08);
   --font: "Inter", "Segoe UI", system-ui, sans-serif;
@@ -44,7 +45,7 @@
     --text: #e8ebf0; --text-2: #c3c9d2; --muted: #8d96a3; --accent: #6d9bf5; --accent-hover: #8ab0f8; --accent-soft: #19243a; --accent-ring: rgba(109, 155, 245, .35);
     --req: #f97066; --yes: #6ce9a6; --yes-bg: #0f2a1d; --yes-bd: #1d5a3a; --no: #fda29b; --no-bg: #2e1513; --no-bd: #6b2a24;
     --b-assigned-bg: #19243a; --b-assigned: #8ab0f8; --b-new-bg: #232a34; --b-new: #b3bac5; --b-done-bg: #241c3d; --b-done: #bda6ff;
-    --progress: #6d9bf5; --o-progress: #c3c9d2; --o-review: #7d8796;
+    --progress: #6d9bf5; --o-progress: #c3c9d2; --o-review: #7d8796; --chart: #9474f0;
     --shadow-sm: 0 1px 2px rgba(0,0,0,.35); --shadow-md: 0 6px 18px rgba(0,0,0,.4);
     color-scheme: dark;
   }
@@ -54,7 +55,7 @@
   --text: #e8ebf0; --text-2: #c3c9d2; --muted: #8d96a3; --accent: #6d9bf5; --accent-hover: #8ab0f8; --accent-soft: #19243a; --accent-ring: rgba(109, 155, 245, .35);
   --req: #f97066; --yes: #6ce9a6; --yes-bg: #0f2a1d; --yes-bd: #1d5a3a; --no: #fda29b; --no-bg: #2e1513; --no-bd: #6b2a24;
   --b-assigned-bg: #19243a; --b-assigned: #8ab0f8; --b-new-bg: #232a34; --b-new: #b3bac5; --b-done-bg: #241c3d; --b-done: #bda6ff;
-  --progress: #6d9bf5; --o-progress: #c3c9d2; --o-review: #7d8796;
+  --progress: #6d9bf5; --o-progress: #c3c9d2; --o-review: #7d8796; --chart: #9474f0;
   --shadow-sm: 0 1px 2px rgba(0,0,0,.35); --shadow-md: 0 6px 18px rgba(0,0,0,.4);
   color-scheme: dark;
 }
@@ -111,11 +112,21 @@ button, input, textarea { font: inherit; color: inherit; }
 .input:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
 .search .input { padding-left: 32px; }
 .input.mono { font-family: var(--mono); }
-.tabs { display: flex; gap: 2px; margin-top: 10px; padding: 3px; background: var(--hover); border-radius: 8px; }
-.tab { flex: 1; border: 0; background: transparent; border-radius: 6px; padding: 4px 0; font-size: 12px; font-weight: 500; color: var(--muted); cursor: pointer; white-space: nowrap; }
-.tab b { font-weight: 600; margin-left: 3px; color: inherit; opacity: .8; }
-.tab[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); font-weight: 600; }
-.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Day stepper: the queue shows one assigned day at a time */
+.daynav { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding: 6px; background: var(--hover); border-radius: 8px; }
+.daynav[hidden] { display: none; }
+.daynav button { flex: none; width: 30px; height: 30px; border: 0; border-radius: 6px; background: var(--surface); box-shadow: var(--shadow-sm); color: var(--text-2); cursor: pointer; display: grid; place-items: center; }
+.daynav button:hover:not(:disabled) { color: var(--accent); }
+.daynav button:disabled { opacity: .35; cursor: default; background: transparent; box-shadow: none; }
+.daynav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.daynav-mid { flex: 1; min-width: 0; text-align: center; }
+.daynav-label { font-size: 13px; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.daynav-today.daynav-ahead { color: var(--muted); }
+.daynav-today { margin-left: 5px; font-size: 10.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--accent); }
+.daynav-sub { font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.daynav-bar { height: 3px; margin: 4px 10px 0; border-radius: 3px; background: var(--border); overflow: hidden; }
+.daynav-bar span { display: block; height: 100%; border-radius: 3px; background: var(--progress); transition: width .25s; }
+.q-note { padding: 6px 12px 2px; font-size: 11.5px; color: var(--muted); }
 
 .q-list {
   list-style: none; margin: 0; padding: 2px 8px 16px; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin;
@@ -135,6 +146,12 @@ button, input, textarea { font: inherit; color: inherit; }
 .q-bar { flex: 1; height: 4px; border-radius: 4px; background: var(--border); overflow: hidden; }
 .q-bar span { display: block; height: 100%; border-radius: 4px; background: var(--progress); transition: width .25s; }
 .q-empty { padding: 18px 12px; color: var(--muted); font-size: 13px; text-align: center; }
+.q-day { font-size: 11.5px; color: var(--muted); white-space: nowrap; min-width: 44px; }
+.q-day.today { color: var(--accent); font-weight: 600; }
+.empty-state { max-width: 440px; margin: 96px auto; padding: 0 24px; text-align: center; color: var(--muted); }
+.empty-state svg { color: var(--border-strong); }
+.empty-state h2 { margin: 12px 0 4px; font-size: 17px; font-weight: 600; color: var(--text); }
+.empty-state p { margin: 0; font-size: 13.5px; }
 
 .badge { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 .badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
@@ -144,7 +161,56 @@ button, input, textarea { font: inherit; color: inherit; }
 
 /* Stats */
 .stats { flex: none; border-top: 1px solid var(--border); padding: 14px 16px 16px; background: var(--surface); }
-.stats h2 { margin: 0 0 10px; font-size: 13px; font-weight: 600; }
+.stats h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.stats-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+.link-btn { display: inline-flex; align-items: center; gap: 5px; border: 0; background: transparent; padding: 2px 4px; margin-right: -4px; border-radius: 6px;
+  color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.link-btn:hover { background: var(--accent-soft); }
+.link-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+
+/* Daily stats dialog */
+.dlg { width: min(760px, calc(100% - 32px)); max-height: calc(100% - 48px); padding: 0; border: 1px solid var(--border); border-radius: 14px;
+  background: var(--surface); color: var(--text); box-shadow: 0 20px 48px rgba(16, 24, 40, .22); }
+.dlg::backdrop { background: rgba(16, 24, 40, .45); }
+.dlg[open] { display: flex; flex-direction: column; }
+.dlg-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 14px; border-bottom: 1px solid var(--border); }
+.dlg-h h2 { margin: 0; font-size: 17px; font-weight: 700; }
+.dlg-h p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+.dlg-x { flex: none; border: 0; background: transparent; color: var(--muted); cursor: pointer; border-radius: 6px; padding: 4px; display: grid; place-items: center; }
+.dlg-x:hover { background: var(--hover); color: var(--text); }
+.dlg-x:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+.dlg-b { overflow-y: auto; padding: 16px 20px 22px; display: grid; gap: 18px; }
+.dlg-sec h3 { margin: 0 0 10px; font-size: 13px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.dlg-sec h3 small { font-size: 12px; font-weight: 500; color: var(--muted); }
+.tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.tile { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); min-width: 0; }
+.tile .t-lbl { font-size: 12px; color: var(--muted); }
+.tile .t-val { font-size: 24px; font-weight: 700; letter-spacing: -.01em; font-variant-numeric: tabular-nums; line-height: 1.25; }
+.tile .t-sub { font-size: 11.5px; color: var(--muted); line-height: 1.35; }
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+.chart .grid { stroke: var(--border); stroke-width: 1; }
+.chart .axis-t { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.chart .axis-t.today { fill: var(--text); font-weight: 600; }
+.chart .val-t { fill: var(--text-2); font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chart .val-t.zero { fill: var(--muted); font-weight: 500; }
+.chart .bar { fill: var(--chart); transition: opacity .12s; }
+.chart .hit { fill: transparent; cursor: default; outline: none; }
+.chart .col:hover .bar, .chart .col:focus-within .bar { opacity: .78; }
+.chart .col:focus-within .hit { stroke: var(--accent); stroke-width: 2; rx: 6; }
+.tip { position: absolute; pointer-events: none; transform: translate(-50%, calc(-100% - 8px)); background: var(--text); color: var(--surface);
+  border-radius: 8px; padding: 6px 10px; font-size: 12px; line-height: 1.35; white-space: nowrap; box-shadow: var(--shadow-md); z-index: 2; }
+.tip b { display: block; font-size: 14px; }
+.tip[hidden] { display: none; }
+.tbl-toggle summary { cursor: pointer; font-size: 12.5px; color: var(--accent); font-weight: 500; width: max-content; margin-top: 8px; }
+.tbl-toggle table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.tbl-toggle th, .tbl-toggle td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); }
+.tbl-toggle th { color: var(--muted); font-weight: 500; }
+.tbl-toggle td:last-child, .tbl-toggle th:last-child { text-align: right; }
+@media (max-width: 640px) {
+  .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tiles .tile:first-child { grid-column: 1 / -1; }
+  .dlg-h, .dlg-b { padding-left: 16px; padding-right: 16px; }
+}
 .st-main { display: flex; align-items: baseline; justify-content: space-between; }
 .st-main .lbl { font-size: 12.5px; color: var(--muted); }
 .st-main .val { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
@@ -186,6 +252,18 @@ form { margin: 0; }
 
 .content { padding: 20px 24px 28px; }
 .req-note { margin: 0 0 14px; font-size: 12.5px; color: var(--muted); }
+/* Submitted reviews are read-only until the reviewer clicks Open */
+.lock-note { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; font-size: 13px;
+  background: var(--yes-bg); border: 1px solid var(--yes-bd); color: var(--yes); }
+.lock-note svg { flex: none; }
+.lock-note b { font-weight: 600; }
+.lock-note[hidden] { display: none; }   /* display:flex above would otherwise keep it showing */
+#openBtn:disabled { opacity: .5; cursor: not-allowed; }
+form.locked #sections label, form.locked #sections .chip, form.locked #sections input:disabled { cursor: default; }
+form.locked #sections .chip:hover { background: var(--surface); }
+form.locked #sections input:checked + .chip:hover { background: var(--accent-soft); }
+form.locked #sections textarea { background: var(--surface-2, var(--surface)); }
+form.locked .qnotes { display: none; }
 .req { color: var(--req); font-weight: 600; margin-left: 2px; }
 #sections { display: grid; gap: 16px; }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-sm); min-width: 0; }
@@ -239,6 +317,18 @@ input:focus-visible + .cell { box-shadow: 0 0 0 3px var(--accent-ring); }
 .o-perm { --c: var(--o-perm); } .o-notneeded { --c: var(--o-notneeded); }
 
 /* Changes chips */
+/* Quick notes under Notes and Roadblocks */
+.qnotes { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.qnotes-h { font-size: 12px; font-weight: 500; color: var(--muted); }
+.qnote { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 10px; text-align: left; font: inherit; font-size: 13px; line-height: 1.45; color: var(--text-2);
+  background: var(--surface); border: 1px dashed var(--border-strong); border-radius: 8px; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.qnote svg { flex: none; margin-top: 2px; }
+.qnote:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.qnote:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+.qnote .ic-check { display: none; }
+.qnote[aria-pressed="true"] { border-style: solid; border-color: var(--yes-bd); background: var(--yes-bg); color: var(--yes); cursor: default; }
+.qnote[aria-pressed="true"] .ic-plus { display: none; }
+.qnote[aria-pressed="true"] .ic-check { display: block; }
 .chip-tools { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
 .chip-tools .search { flex: 0 1 300px; }
 .chip-count { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
@@ -251,6 +341,8 @@ input:checked + .chip::before { border-color: var(--accent); background-color: v
 input:focus-visible + .chip { box-shadow: 0 0 0 3px var(--accent-ring); }
 .chip.hide { display: none; }
 .chip-empty { font-size: 13px; color: var(--muted); padding: 5px 0; }
+.chip.chip-gone { border-style: dashed; }
+.chip.chip-gone small { font-size: 11px; font-weight: 500; color: var(--muted); margin-left: 2px; }
 textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
 
 /* Validation */
@@ -326,11 +418,24 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         <input type="search" class="input" id="qSearch" placeholder="Search Person ID" aria-label="Search Person ID" autocomplete="off">
       </div>
-      <div class="tabs" id="qTabs" role="group" aria-label="Filter queue"></div>
+      <div class="daynav" id="dayNav" role="group" aria-label="Choose a day" hidden>
+        <button type="button" id="dayPrev" aria-label="Previous day"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+        <div class="daynav-mid" aria-live="polite">
+          <div class="daynav-label" id="dayLabel"></div>
+          <div class="daynav-sub" id="daySub"></div>
+          <div class="daynav-bar"><span id="dayBar"></span></div>
+        </div>
+        <button type="button" id="dayNext" aria-label="Next day"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+      </div>
     </div>
     <ul class="q-list" id="queue"></ul>
     <section class="stats" aria-label="My stats">
-      <h2>My stats</h2>
+      <div class="stats-h">
+        <h2>My stats</h2>
+        <button type="button" class="link-btn" id="dailyBtn" aria-haspopup="dialog">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17V11"/><path d="M13 17V7"/><path d="M18 17v-4"/></svg>
+          Daily stats</button>
+      </div>
       <div id="stats"></div>
       <div class="data-btns">
         <button type="button" class="btn" id="exportBtn" title="Download every answer as data.json">
@@ -367,17 +472,37 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
           </div>
           <div class="btns">
             <button type="button" class="btn" id="draftBtn">Save draft</button>
-            <button type="submit" class="btn primary">Submit review</button>
+            <button type="submit" class="btn primary" id="submitBtn">Submit review</button>
+            <button type="button" class="btn primary" id="openBtn" hidden>
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:6px"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>Open</button>
           </div>
         </div>
       </div>
       <div class="content">
-        <p class="req-note"><span class="req" style="margin:0">*</span> All fields are required before you submit.</p>
+        <p class="req-note" id="reqNote"><span class="req" style="margin:0">*</span> All fields are required before you submit.</p>
+        <div class="lock-note" id="lockNote" hidden>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span id="lockText"></span>
+        </div>
         <div id="sections"></div>
       </div>
     </form>
+    <div class="empty-state" id="emptyState" role="status" hidden>
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+      <h2 id="emptyTitle">No links assigned yet</h2>
+      <p id="emptyText">Review links are assigned for each weekday. New ones show up here on their own.</p>
+    </div>
   </main>
 </div>
+<dialog class="dlg" id="dailyDlg" aria-labelledby="dailyTitle">
+  <header class="dlg-h">
+    <div><h2 id="dailyTitle">Daily stats</h2><p id="dailySub"></p></div>
+    <button type="button" class="dlg-x" id="dailyClose" aria-label="Close">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </header>
+  <div class="dlg-b" id="dailyBody"></div>
+</dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script>
@@ -391,16 +516,83 @@ const OPTS = {
 const LIGHT = new Set(["o-moreinfo","o-already","o-completed","o-avail"]);
 const ORDINANCES = [["baptism","Baptism"],["confirmation","Confirmation"],["initiatory","Initiatory"],
   ["endowment","Endowment"],["sealingParents","Sealing to Parents"],["sealingSpouse","Sealing to Spouse"]];
-const CHANGE_TAGS = ["Added sources","Standardized dates","Added birth date","Standardized places","Standardized birth place","Standardized death place","Attached record hints","Merged duplicates","Fixed relationships","Added family members","Added parents","Added grandparents","Added siblings","Added spouse","Added children",
+// Built-in option lists. The admin manages the real lists on the admin page (api/options);
+// these are only used until those load, or when the page is opened as a local file.
+let CHANGE_TAGS = ["Added sources","Standardized dates","Added birth date","Standardized birthdate","standardized birth place","standardized death place","Standardized burial vitals","Attached record hints","Merged duplicates","Fixed relationships","Added family members","Added parents","Added grandparents","Added siblings","Added spouse","Added children",
   "Added 1 child","Added 1 sibling","Added a death place","Added a father","Added a grandson","Added a husband","Added a wife","Added ancestors","Added date and place of birth","Added date and place of marriage","Added death date","Added death info","Added grandchild","Added grandchildren","Added marriage record","Added mother","Connected to the large tree","Added vitals","Merged PID","None","Standardized marriage information","Standardized marriage date","Standardized marriage place","Standardized vital information"];
+// Common notes the reviewer can add with one click (under Notes and Roadblocks)
+let QUICK_NOTES = [
+  "I left record hints on (children) because it is already attached to someone else in Family Tree",
+  "I tried searching PID's parents names on third-party sites but can't find any information to make further connection",
+  "I tried searching PID and PID's parents on third-party sites, found similar names but didn't share the same vital information.",
+  "I left 1 record on (mother) because it is attached to someone else in Family Tree"
+];
+const QN_ICONS = `<svg class="ic-plus" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>` +
+  `<svg class="ic-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>`;
+let TAG_BY_LOWER = {};
+// Switches to new option lists. Returns true when something changed.
+const OPTIONS_KEY = "branches-to-tree-options-v1";
+function setOptions(o) {
+  const ok = a => Array.isArray(a) && a.length && a.every(x => typeof x === "string");
+  const changes = ok(o?.changes) ? o.changes : CHANGE_TAGS, notes = Array.isArray(o?.notes) && o.notes.every(x => typeof x === "string") ? o.notes : QUICK_NOTES;
+  const changed = changes.join("\n") !== CHANGE_TAGS.join("\n") || notes.join("\n") !== QUICK_NOTES.join("\n");
+  CHANGE_TAGS = changes; QUICK_NOTES = notes;
+  TAG_BY_LOWER = Object.fromEntries(CHANGE_TAGS.map(t => [t.toLowerCase(), t]));
+  return changed;
+}
+// Start from the lists this browser saw last time (if any), so the form doesn't jump when the latest ones load.
+try { setOptions(JSON.parse(localStorage.getItem(OPTIONS_KEY) || "null")); } catch (e) { setOptions(null); }
 const CHECKS = ["largeTree","sources","hint","dup","dupMerged", ...ORDINANCES.map(o => o[0])];
 const BADGE = { "Started": "b-assigned", "Not Started": "b-new", "Complete": "b-done" };
 
 // Empty string = not answered yet; nothing is pre-selected.
 const blank = () => Object.fromEntries(CHECKS.map(k => [k, ""]));
-const person = (pid, review) => ({ ...blank(), pid, review, changes: [], notes: "", startedAt: null, completedAt: null });
-const people = ["LDSW-8ZF","LFBL-D1C","LXQG-J2N","L6S9-ZR1","L6R5-K48","LFT1-LMN"].map(pid => person(pid, "Not Started"));
-let current = 0, qFilter = "all", qSearch = "", chgQuery = "";
+const person = (pid, review) => ({ ...blank(), pid, review, changes: [], notes: "", startedAt: null, completedAt: null, assignedOn: null });
+const PID_RE = /^[A-Z0-9]{4}-[A-Z0-9]{3,4}$/;
+// Used only when the page is opened as a local file (no server to load the admin's daily assignments from).
+const DEFAULT_PIDS = ["LDSW-8ZF","LFBL-D1C","LXQG-J2N","L6S9-ZR1","L6R5-K48","LFT1-LMN"];
+const IS_WEB = location.protocol === "http:" || location.protocol === "https:";
+let people = [];
+// current = -1 means no review is open (still loading, nothing assigned, or everything is Complete)
+let current = -1, qSearch = "", chgQuery = "";
+// The day shown in the queue ("YYYY-MM-DD"). It follows the open review; the ‹ › buttons move it without changing the review.
+let qDay = null, qDayFor;
+let linksState = "loading";   // "loading" | "ready" | "error": the admin's assignments from api/links
+let userPicked = false;       // the reviewer chose a review themselves, so don't move them on page load
+const cur = () => people[current];
+// The review that needs work next: the first Started one (finish what you began), else the first Not Started one.
+const firstOpen = () => { const s = people.findIndex(p => p.review === "Started"); return s >= 0 ? s : people.findIndex(p => p.review === "Not Started"); };
+
+// ---- Daily assignments: the queue is every link the admin assigned to a day (past, today or ahead, so reviewers can work ahead) ----
+const LINKS_KEY = "branches-to-tree-links-v1";
+const pad2 = n => String(n).padStart(2, "0");
+const localDay = (d = new Date()) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const dayFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric" });
+const parseDay = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+// Rebuilds the queue from the link list. Answers already loaded are kept; new people get any answers saved in this browser.
+// Returns true when the queue changed.
+function setQueue(links) {
+  // Unassigned links (no day yet) stay hidden until the admin gives them a day.
+  const due = (Array.isArray(links) ? links : []).filter(l => l && PID_RE.test(l.pid) && typeof l.date === "string");
+  // transferredAt: when the admin marked the review as transferred (it can't be reopened after that)
+  if (due.map(l => l.pid + l.date + (l.transferredAt || "")).join() === people.map(p => p.pid + p.assignedOn + (p.transferredAt || "")).join()) return false;
+  const curPid = cur()?.pid, byPid = new Map(people.map(p => [p.pid, p])), fresh = [];
+  people = due.map(l => {
+    let p = byPid.get(l.pid);
+    if (!p) { p = person(l.pid, "Not Started"); fresh.push(l.pid); }
+    p.assignedOn = l.date; p.transferredAt = l.transferredAt || null; return p;
+  });
+  if (fresh.length) {
+    let saved = null; try { saved = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
+    if (saved?.people) applyState({ people: Object.fromEntries(fresh.filter(pid => saved.people[pid]).map(pid => [pid, saved.people[pid]])) }, false);
+  }
+  current = people.findIndex(p => p.pid === curPid);
+  if (current < 0) current = firstOpen();
+  return true;
+}
+function cachedLinks() { try { return JSON.parse(localStorage.getItem(LINKS_KEY) || "null"); } catch (e) { return null; } }
+const tomorrowDay = () => { const d = new Date(); d.setDate(d.getDate() + 1); return localDay(d); };
+const dayLabel = s => !s ? "" : s === localDay() ? "Today" : s === tomorrowDay() ? "Tomorrow" : dayFmt.format(parseDay(s));
 
 // ---- Keep work across refreshes: everything is saved in this browser (localStorage) as you go ----
 const STORE_KEY = "branches-to-tree-tracking-v1";
@@ -411,7 +603,7 @@ function saveState() {
     const work = document.querySelector(".work");
     localStorage.setItem(STORE_KEY, JSON.stringify({
       people: Object.fromEntries(people.map(p => [p.pid, Object.fromEntries(SAVED_FIELDS.map(f => [f, p[f]]))])),
-      current: people[current].pid, qFilter, qSearch,
+      current: cur()?.pid ?? null, qSearch,
       scroll: { work: work ? work.scrollTop : 0, page: window.scrollY },
       savedAt: Date.now()
     }));
@@ -430,7 +622,8 @@ function applyState(d, withView) {
     const sv = d.people && d.people[p.pid]; if (!sv) return;
     SAVED_FIELDS.forEach(f => {
       if (!(f in sv)) return;
-      if (f === "changes") { if (Array.isArray(sv[f])) p[f] = sv[f].filter(x => typeof x === "string"); }
+      // Match saved changes to the current option spelling (e.g. an older capitalised "Standardized death place")
+      if (f === "changes") { if (Array.isArray(sv[f])) p[f] = [...new Set(sv[f].filter(x => typeof x === "string").map(x => TAG_BY_LOWER[x.toLowerCase()] || x))]; }
       else if (f === "submitted") p[f] = !!sv[f];
       else if (f === "startedAt" || f === "completedAt") p[f] = Number.isFinite(sv[f]) ? sv[f] : null;
       else if (typeof sv[f] === "string") p[f] = sv[f];
@@ -442,7 +635,6 @@ function applyState(d, withView) {
   });
   const i = people.findIndex(p => p.pid === d.current); if (i >= 0) current = i;
   if (withView) {
-    if (["all", "Started", "Not Started", "Complete"].includes(d.qFilter)) qFilter = d.qFilter;
     if (typeof d.qSearch === "string") qSearch = d.qSearch;
     savedScroll = d.scroll || null;
   }
@@ -451,7 +643,7 @@ function applyState(d, withView) {
 function exportData() {
   const data = {
     app: "Branches to Tree Project Tracking", exportedAt: new Date().toISOString(),
-    current: people[current].pid,
+    current: cur()?.pid ?? null,
     people: Object.fromEntries(people.map(p => [p.pid, Object.fromEntries(SAVED_FIELDS.map(f => [f, p[f]]))]))
   };
   const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
@@ -504,18 +696,38 @@ function missingKeys(p) {
 }
 
 // Changes Made options: checked ones first, then the rest, each group in the normal option order.
+// A saved change that the admin has since removed from the list still shows (ticked, marked "no longer in list"),
+// so it isn't lost silently; unticking it removes it from this review.
 function chipItems(p) {
   const order = CHANGE_TAGS.map((t, i) => i);
   order.sort((a, b) => (p.changes.includes(CHANGE_TAGS[b]) - p.changes.includes(CHANGE_TAGS[a])) || a - b);
-  return order.map(i => { const t = CHANGE_TAGS[i];
-    return `<input type="checkbox" id="chg-${i}" name="changes" value="${esc(t)}" ${p.changes.includes(t) ? "checked" : ""}><label class="chip" for="chg-${i}">${esc(t)}</label>`;
-  }).join("") + `<span class="chip-empty" id="chgEmpty" hidden>No changes match your search.</span>`;
+  const gone = p.changes.filter(t => !CHANGE_TAGS.includes(t));
+  return gone.map((t, i) =>
+      `<input type="checkbox" id="chg-x${i}" name="changes" value="${esc(t)}" checked><label class="chip chip-gone" for="chg-x${i}" title="This option was removed from the list. Untick it to remove it from this review.">${esc(t)}<small>no longer in list</small></label>`).join("") +
+    order.map(i => { const t = CHANGE_TAGS[i];
+      return `<input type="checkbox" id="chg-${i}" name="changes" value="${esc(t)}" ${p.changes.includes(t) ? "checked" : ""}><label class="chip" for="chg-${i}">${esc(t)}</label>`;
+    }).join("") + `<span class="chip-empty" id="chgEmpty" hidden>No changes match your search.</span>`;
 }
 function renderHeaderBadge() {
-  document.getElementById("pidBadge").outerHTML = badge(people[current].review).replace('<span class="badge', '<span id="pidBadge" class="badge');
+  if (!cur()) return;
+  document.getElementById("pidBadge").outerHTML = badge(cur().review).replace('<span class="badge', '<span id="pidBadge" class="badge');
+}
+function emptyMessage() {
+  if (linksState === "loading") return ["Loading your reviews…", "One moment while the latest assignments load."];
+  if (!people.length && linksState === "error") return ["Can't reach the server", "Check your connection. This page tries again on its own."];
+  if (!people.length) return ["No links assigned yet", "Review links are assigned for each weekday. New ones show up here on their own."];
+  return ["All caught up", "Every review assigned so far is complete. New links show up here on their own, or pick one from the queue to look back at it."];
 }
 function renderForm() {
-  const p = people[current];
+  const p = cur();
+  // No review open: show why (loading, can't load, nothing assigned, or all done) instead of the form
+  form.hidden = !p; document.getElementById("emptyState").hidden = !!p;
+  if (!p) {
+    const [title, text] = emptyMessage();
+    document.getElementById("emptyTitle").textContent = title;
+    document.getElementById("emptyText").textContent = text;
+    return;
+  }
   document.getElementById("pid").textContent = p.pid;
   document.getElementById("crumbPid").textContent = p.pid;
   renderHeaderBadge();
@@ -535,10 +747,47 @@ function renderForm() {
         `<input type="search" class="input" id="chgSearch" placeholder="Search changes" aria-label="Search changes" aria-controls="chgList" autocomplete="off" value="${esc(chgQuery)}"></div>` +
         `<span class="chip-count" id="chgCount"></span></div>` +
         `<fieldset class="chips" id="chgList" aria-label="Changes Made">${chipItems(p)}</fieldset>`, "changes", "Select all that apply", "stack") +
-      row("Notes and Roadblocks", `<textarea id="notes" name="notes" placeholder="E.g. conflicting birth dates in two sources, waiting on a record that is not indexed yet">${esc(p.notes)}</textarea>`, "notes", "", "stack"),
+      row("Notes and Roadblocks", `<textarea id="notes" name="notes" placeholder="E.g. conflicting birth dates in two sources, waiting on a record that is not indexed yet">${esc(p.notes)}</textarea>` +
+        (QUICK_NOTES.length ? `<div class="qnotes" role="group" aria-labelledby="qnotesH"><span class="qnotes-h" id="qnotesH">Quick notes · click one to add it</span>` +
+        QUICK_NOTES.map((n, i) => `<button type="button" class="qnote" data-qn="${i}" aria-pressed="${p.notes.includes(n)}">${QN_ICONS}<span>${esc(n)}</span></button>`).join("") +
+        `</div>` : ""), "notes", "", "stack"),
       "sec-notes");
-  updateProgress(); filterChips(); updateChgCount();
+  updateProgress(); filterChips(); updateChgCount(); applyLock(p);
 }
+
+// A submitted review is read-only: Save draft / Submit review become a single Open button.
+function applyLock(p) {
+  const locked = !!p.submitted, transferred = locked && !!p.transferredAt;
+  form.classList.toggle("locked", locked);
+  document.getElementById("draftBtn").hidden = locked;
+  document.getElementById("submitBtn").hidden = locked;
+  const open = document.getElementById("openBtn");
+  open.hidden = !locked;
+  // Transferred reviews can't be reopened
+  open.disabled = transferred;
+  open.title = transferred ? "This review was transferred, so it can't be reopened." : "";
+  document.getElementById("reqNote").hidden = locked;
+  document.getElementById("lockNote").hidden = !locked;
+  if (!locked) document.getElementById("lockText").textContent = "";
+  else {
+    const when = p.completedAt ? ` ${esc(stampFmt.format(new Date(p.completedAt)))}` : "";
+    document.getElementById("lockText").innerHTML = transferred
+      ? `<span><b>Submitted${when} and transferred ${esc(stampFmt.format(new Date(p.transferredAt)))}.</b> This review is final and can't be reopened.</span>`
+      : `<span><b>Submitted${when}.</b> This review is locked. Click <b>Open</b> to make changes.</span>`;
+  }
+  // Answers can't be changed while locked; the notes stay readable and the change search still filters.
+  document.querySelectorAll("#sections input, #sections button").forEach(el => { if (el.id !== "chgSearch") el.disabled = locked; });
+  const notes = document.getElementById("notes"); if (notes) notes.readOnly = locked;
+}
+document.getElementById("openBtn").addEventListener("click", () => {
+  const p = cur(); if (!p || !p.submitted) return;
+  if (p.transferredAt) { toast(`${p.pid} was transferred, so it can't be reopened.`); return; }
+  if (!confirm(`Open ${p.pid} to make changes?\n\nIt goes back to "Started" until you submit it again.`)) return;
+  p.submitted = false; p.review = "Started"; p.completedAt = null; p.startedAt = p.startedAt || Date.now();
+  saveState(); markDirty(p.pid);
+  renderQueue(); renderForm();
+  toast(`${p.pid} is open for changes. Submit it again when you're done.`);
+});
 
 // "Started Nov 23, 9:14 AM" / "Completed Nov 23, 10:02 AM" under the status badge
 const stampFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -558,35 +807,71 @@ function touchStatus(p) {
 }
 function renderQueue() {
   const RANK = { "Started": 0, "Not Started": 1, "Complete": 2 };
-  const counts = { all: people.length, Started: 0, "Not Started": 0, Complete: 0 };
-  people.forEach(p => { if (p.review in counts) counts[p.review]++; });
   document.getElementById("queueCount").textContent = people.length;
-  document.getElementById("qTabs").innerHTML = [["all","All"],["Started","Started"],["Not Started","New"],["Complete","Done"]]
-    .map(([k, l]) => `<button type="button" class="tab" data-f="${k}" aria-pressed="${qFilter === k}">${l}<b>${counts[k]}</b></button>`).join("");
+  const days = queueDays(); syncDay(days);
   const q = qSearch.trim().toUpperCase();
+  // Searching looks across every day; otherwise the queue shows the chosen day only.
   const order = people.map((p, i) => i)
-    .filter(i => (qFilter === "all" || people[i].review === qFilter) && (!q || people[i].pid.includes(q)))
+    .filter(i => q ? people[i].pid.includes(q) : people[i].assignedOn === qDay)
     .sort((a, b) => (RANK[people[a].review] ?? 1) - (RANK[people[b].review] ?? 1) || a - b);
-  document.getElementById("queue").innerHTML = order.length ? order.map(i => {
+  renderDayNav(days, !!q);
+  const note = q ? `<li class="q-note">Searching every day</li>` : "";
+  document.getElementById("queue").innerHTML = note + (order.length ? order.map(i => {
     const p = people[i], n = answered(p);
     return `<li><button type="button" class="q-row" data-i="${i}" aria-current="${i === current}">
       <span class="q-pid">${p.pid}</span>${badge(p.review)}${statusTime(p)}
-      <span class="q-meta"><span class="q-bar"><span style="width:${n / totalQs(p) * 100}%"></span></span>${n}/${totalQs(p)}</span>
+      <span class="q-meta">${q && p.assignedOn ? `<span class="q-day${p.assignedOn === localDay() ? " today" : ""}" title="Assigned ${parseDay(p.assignedOn).toLocaleDateString("en-US", { dateStyle: "full" })}">${dayLabel(p.assignedOn)}</span>` : ""}<span class="q-bar"><span style="width:${n / totalQs(p) * 100}%"></span></span>${n}/${totalQs(p)}</span>
     </button></li>`;
-  }).join("") : `<li class="q-empty">No people match.</li>`;
+  }).join("") : `<li class="q-empty">${people.length ? (q ? "No people match." : "Nothing assigned this day.") : linksState === "loading" ? "Loading…" : linksState === "error" ? "Can't load the queue right now." : "No links assigned yet."}</li>`);
   renderStats();
   saveState();
 }
+
+// ---- Day stepper ----
+// Every day that has links, oldest first.
+const queueDays = () => [...new Set(people.map(p => p.assignedOn).filter(Boolean))].sort();
+// Show the open review's day whenever the open review changes; otherwise keep the day the reviewer stepped to.
+function syncDay(days) {
+  const pid = cur()?.pid ?? null;
+  if (pid !== qDayFor) { qDayFor = pid; if (cur()?.assignedOn) qDay = cur().assignedOn; }
+  if (!days.includes(qDay)) {
+    // No review open (or that day is gone): the earliest day that still has work, else today or the last day before it
+    const open = people.filter(p => p.review !== "Complete" && p.assignedOn).map(p => p.assignedOn).sort();
+    const upToToday = days.filter(d => d <= localDay());
+    qDay = open[0] ?? upToToday[upToToday.length - 1] ?? days[0] ?? null;
+  }
+}
+function renderDayNav(days, searching) {
+  const nav = document.getElementById("dayNav");
+  nav.hidden = !days.length;
+  if (!days.length) return;
+  const i = days.indexOf(qDay), mine = people.filter(p => p.assignedOn === qDay);
+  const done = mine.filter(p => p.review === "Complete").length, started = mine.filter(p => p.review === "Started").length;
+  document.getElementById("dayLabel").innerHTML = esc(dayFmt.format(parseDay(qDay))) + (qDay === localDay() ? `<span class="daynav-today">Today</span>` : qDay > localDay() ? `<span class="daynav-today daynav-ahead">Ahead</span>` : "");
+  document.getElementById("daySub").textContent = `${done} of ${mine.length} done` + (started ? ` · ${started} started` : "");
+  document.getElementById("dayBar").style.width = `${mine.length ? done / mine.length * 100 : 0}%`;
+  document.getElementById("dayPrev").disabled = searching || i <= 0;
+  document.getElementById("dayNext").disabled = searching || i >= days.length - 1;
+  nav.style.opacity = searching ? ".55" : "";
+}
+function stepDay(dir) {
+  const days = queueDays(), i = days.indexOf(qDay) + dir;
+  if (i < 0 || i >= days.length) return;
+  qDay = days[i]; renderQueue();
+  document.getElementById("queue").scrollTop = 0;
+}
+document.getElementById("dayPrev").addEventListener("click", () => stepDay(-1));
+document.getElementById("dayNext").addEventListener("click", () => stepDay(1));
 
 function renderStats() {
   const total = people.length;
   const done = people.filter(p => p.submitted).length;
   const started = people.filter(p => !p.submitted && answered(p) > 0).length;
   const notStarted = people.filter(p => !p.submitted && answered(p) === 0).length;
-  const pct = Math.round(people.reduce((n, p) => n + answered(p), 0) / people.reduce((n, p) => n + totalQs(p), 0) * 100);
+  const pct = total ? Math.round(people.reduce((n, p) => n + answered(p), 0) / people.reduce((n, p) => n + totalQs(p), 0) * 100) : 0;
   document.getElementById("stats").innerHTML =
     `<div class="st-main"><span class="lbl">Reviews submitted</span><span class="val">${done}<small> / ${total}</small></span></div>` +
-    `<div class="st-bar" role="img" aria-label="${done} of ${total} reviews submitted"><span style="width:${done / total * 100}%"></span></div>` +
+    `<div class="st-bar" role="img" aria-label="${done} of ${total} reviews submitted"><span style="width:${total ? done / total * 100 : 0}%"></span></div>` +
     `<div class="st-kpis">` +
       `<div class="kpi"><span class="lbl">In progress</span><span class="val">${started}</span></div>` +
       `<div class="kpi"><span class="lbl">Not started</span><span class="val">${notStarted}</span></div>` +
@@ -594,13 +879,123 @@ function renderStats() {
     `</div>`;
 }
 
+// ---- Daily stats (the "Daily stats" button in My stats) ----
+// Everything is worked out from the reviews in the queue; days use this device's local calendar.
+const shiftDay = (s, n) => { const d = parseDay(s); d.setDate(d.getDate() + n); return localDay(d); };
+const isWeekendDay = s => { const w = parseDay(s).getDay(); return w === 0 || w === 6; };
+const mdFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const wdFmt = new Intl.DateTimeFormat("en-US", { weekday: "short" });
+const fullDayFmt = new Intl.DateTimeFormat("en-US", { weekday: "long", month: "short", day: "numeric" });
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+
+function dailyData() {
+  const today = localDay();
+  const done = people.filter(p => p.submitted);
+  const times = done.map(p => p.completedAt).filter(Number.isFinite).sort((a, b) => a - b);
+  const perDay = {};
+  times.forEach(t => { const k = localDay(new Date(t)); perDay[k] = (perDay[k] || 0) + 1; });
+  const days = Object.keys(perDay).sort();
+
+  // Streaks: weekdays in a row with at least one submission. Weekends neither count nor break a streak,
+  // and today doesn't break it before you've submitted anything yet.
+  let best = 0, run = 0;
+  if (days.length) for (let d = days[0]; d <= today; d = shiftDay(d, 1)) {
+    if (isWeekendDay(d)) continue;
+    if (perDay[d]) { run++; best = Math.max(best, run); } else if (d !== today) run = 0;
+  }
+  let streak = 0;
+  for (let d = today, i = 0; i < 400; d = shiftDay(d, -1), i++) {
+    if (isWeekendDay(d)) continue;
+    if (perDay[d]) streak++; else if (d !== today) break;
+  }
+
+  let bestDay = null;
+  days.forEach(d => { if (!bestDay || perDay[d] > perDay[bestDay]) bestDay = d; });
+  const monday = shiftDay(today, -((parseDay(today).getDay() + 6) % 7));
+  const week = days.filter(d => d >= monday && d <= today).reduce((n, d) => n + perDay[d], 0);
+  const last14 = Array.from({ length: 14 }, (_, i) => { const d = shiftDay(today, i - 13); return { day: d, n: perDay[d] || 0 }; });
+  return { today, total: done.length, assigned: people.length, perDay, best, streak, bestDay, monday, week, last14 };
+}
+
+function renderDaily() {
+  const s = dailyData();
+  document.getElementById("dailySub").textContent = s.total
+    ? `Based on the ${plural(s.total, "review")} you've submitted. Days follow this device's clock.`
+    : "Submit your first review to start filling this in.";
+  const tile = (lbl, val, sub) => `<div class="tile"><div class="t-lbl">${lbl}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
+  document.getElementById("dailyBody").innerHTML =
+    `<section class="dlg-sec" aria-label="Summary"><div class="tiles">` +
+      tile("Total submitted", s.total, `of ${s.assigned} assigned`) +
+      tile("Today", s.perDay[s.today] || 0, plural(s.perDay[s.today] || 0, "review").replace(/^\d+ /, "") + " submitted") +
+      tile("This week", s.week, `since ${esc(wdFmt.format(parseDay(s.monday)))}, ${esc(mdFmt.format(parseDay(s.monday)))}`) +
+      tile("Best day", s.bestDay ? s.perDay[s.bestDay] : 0, s.bestDay ? esc(fullDayFmt.format(parseDay(s.bestDay))) : "No submissions yet") +
+      tile("Streak", s.streak, `weekdays in a row · best ${s.best}`) +
+    `</div></section>` +
+    `<section class="dlg-sec"><h3>Reviews submitted per day <small>Last 14 days</small></h3>` +
+      `<div class="chart" id="dailyChart"><div class="tip" id="dailyTip" hidden><b></b><span></span></div></div>` +
+      `<details class="tbl-toggle"><summary>Show as a table</summary><table><thead><tr><th>Day</th><th>Reviews submitted</th></tr></thead><tbody>` +
+        s.last14.map(r => `<tr><td>${esc(fullDayFmt.format(parseDay(r.day)))}${r.day === s.today ? " (today)" : ""}</td><td>${r.n}</td></tr>`).join("") +
+      `</tbody></table></details></section>`;
+  drawDailyChart(s);
+}
+
+// Column chart: one series (reviews submitted), thin columns with 4px rounded tops on one baseline,
+// recessive gridlines, every day labelled with its number, a hover/focus tooltip on every column.
+function drawDailyChart(s) {
+  const box = document.getElementById("dailyChart"); if (!box) return;
+  box.querySelector("svg")?.remove();
+  const W = Math.max(300, box.clientWidth || 680), H = 210, m = { t: 20, r: 4, b: 36, l: 28 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b, n = s.last14.length, band = pw / n, bw = Math.min(24, band * 0.62);
+  const maxV = Math.max(...s.last14.map(r => r.n), 0);
+  const step = maxV <= 5 ? 1 : maxV <= 10 ? 2 : maxV <= 25 ? 5 : 10, top = Math.max(Math.ceil(maxV / step) * step, 4);
+  const y = v => m.t + ph - v / top * ph, base = y(0);
+  let g = "";
+  // Weekends get a faint band: links aren't assigned on those days
+  s.last14.forEach((r, i) => { if (isWeekendDay(r.day)) g += `<rect x="${m.l + i * band}" y="${m.t}" width="${band}" height="${ph}" fill="var(--surface-2)"/>`; });
+  for (let v = 0; v <= top; v += step) g += `<line class="grid" x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}"/><text class="axis-t" x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  s.last14.forEach((r, i) => {
+    const cx = m.l + i * band + band / 2, x0 = cx - bw / 2, x1 = cx + bw / 2, isToday = r.day === s.today;
+    const wd = isToday ? "Today" : band < 36 ? wdFmt.format(parseDay(r.day)).slice(0, 1) : wdFmt.format(parseDay(r.day));
+    let col = `<g class="col" tabindex="0" role="img" data-i="${i}" aria-label="${esc(fullDayFmt.format(parseDay(r.day)))}: ${plural(r.n, "review")} submitted">` +
+      `<rect class="hit" x="${m.l + i * band + 1}" y="${m.t - 14}" width="${band - 2}" height="${ph + 14 + m.b - 4}"/>`;
+    // Every day gets its number above the column (a quiet "0" on days with nothing submitted)
+    col += `<text class="val-t${r.n ? "" : " zero"}" x="${cx}" y="${y(r.n) - 6}" text-anchor="middle">${r.n}</text>`;
+    if (r.n > 0) {
+      const y0 = y(r.n), rr = Math.min(4, base - y0, bw / 2);
+      col += `<path class="bar" d="M${x0} ${base}V${y0 + rr}Q${x0} ${y0} ${x0 + rr} ${y0}H${x1 - rr}Q${x1} ${y0} ${x1} ${y0 + rr}V${base}Z"/>`;
+    }
+    col += `<text class="axis-t${isToday ? " today" : ""}" x="${cx}" y="${base + 15}" text-anchor="middle">${esc(wd)}</text>` +
+      `<text class="axis-t${isToday ? " today" : ""}" x="${cx}" y="${base + 29}" text-anchor="middle">${parseDay(r.day).getDate()}</text></g>`;
+    g += col;
+  });
+  box.insertAdjacentHTML("afterbegin", `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-label="Reviews submitted per day, last 14 days">${g}</svg>`);
+  const tip = document.getElementById("dailyTip");
+  const show = el => {
+    const r = s.last14[+el.dataset.i], cx = m.l + (+el.dataset.i) * band + band / 2;
+    tip.querySelector("b").textContent = plural(r.n, "review");
+    tip.querySelector("span").textContent = fullDayFmt.format(parseDay(r.day)) + (r.day === s.today ? " (today)" : "");
+    tip.style.left = `${Math.min(Math.max(cx, 70), W - 70)}px`; tip.style.top = `${r.n ? y(r.n) : base}px`; tip.hidden = false;
+  };
+  box.querySelectorAll(".col").forEach(el => {
+    el.addEventListener("pointerenter", () => show(el)); el.addEventListener("focus", () => show(el));
+    el.addEventListener("pointerleave", () => { tip.hidden = true; }); el.addEventListener("blur", () => { tip.hidden = true; });
+  });
+}
+
+const dailyDlg = document.getElementById("dailyDlg");
+document.getElementById("dailyBtn").addEventListener("click", () => { dailyDlg.showModal(); renderDaily(); });
+document.getElementById("dailyClose").addEventListener("click", () => dailyDlg.close());
+dailyDlg.addEventListener("click", e => { if (e.target === dailyDlg) dailyDlg.close(); });   // click on the dimmed backdrop
+window.addEventListener("resize", () => { if (dailyDlg.open) drawDailyChart(dailyData()); });
+
 function updateProgress() {
-  const p = people[current], n = answered(p), t = totalQs(p);
+  const p = cur(); if (!p) return;
+  const n = answered(p), t = totalQs(p);
   document.getElementById("progText").textContent = `${n} of ${t}`;
   document.getElementById("progBar").style.width = `${n / t * 100}%`;
 }
 function updateChgCount() {
-  const el = document.getElementById("chgCount"); if (!el) return;
+  const el = document.getElementById("chgCount"); if (!el || !cur()) return;
   const n = people[current].changes.length;
   el.textContent = n ? `${n} selected` : "None selected";
 }
@@ -625,7 +1020,9 @@ form.addEventListener("change", e => {
     p[t.name] = t.value;
     if (t.name === "dup") { if (t.value !== "Yes") p.dupMerged = ""; renderForm(); document.getElementById(t.id)?.focus(); }
   } else if (t.name === "changes") {
-    p.changes = CHANGE_TAGS.filter(tag => form.querySelector(`input[name="changes"][value="${CSS.escape(tag)}"]`)?.checked);
+    const ticked = new Set([...form.querySelectorAll('input[name="changes"]:checked')].map(i => i.value));
+    // Listed options in list order, then any ticked ones that are no longer in the list
+    p.changes = [...CHANGE_TAGS.filter(tag => ticked.has(tag)), ...p.changes.filter(tag => !CHANGE_TAGS.includes(tag) && ticked.has(tag))];
     const fromSearch = document.activeElement?.id === "chgSearch";   // Enter in the search box keeps focus there
     document.getElementById("chgList").innerHTML = chipItems(p); filterChips();
     if (!fromSearch) document.getElementById(t.id)?.focus();
@@ -633,6 +1030,17 @@ form.addEventListener("change", e => {
   }
   touchStatus(p); markDirty(p.pid); renderHeaderBadge();
   updateProgress(); renderQueue();
+});
+// Quick notes: clicking one adds it to the notes on a new line (once).
+const refreshQuickNotes = notes => form.querySelectorAll(".qnote").forEach(b => b.setAttribute("aria-pressed", String(notes.includes(QUICK_NOTES[b.dataset.qn]))));
+form.addEventListener("click", e => {
+  const b = e.target.closest(".qnote"); if (!b) return;
+  const ta = document.getElementById("notes"), text = QUICK_NOTES[b.dataset.qn];
+  if (!ta || !text) return;
+  if (ta.value.includes(text)) { toast("That note is already in your notes."); return; }
+  ta.value = ta.value.trim() ? ta.value.replace(/\s+$/, "") + "\n" + text : text;
+  ta.dispatchEvent(new Event("input", { bubbles: true }));   // saves it like typing does
+  ta.scrollTop = ta.scrollHeight;
 });
 // Clicking the already-selected choice clears it (the model still holds the old value during click).
 form.addEventListener("click", e => {
@@ -651,17 +1059,14 @@ form.addEventListener("input", e => {
     if (touchStatus(people[current])) { renderQueue(); renderHeaderBadge(); }
     saveSoon(); markDirty(people[current].pid);
     if (t.value.trim()) t.closest("[data-key]")?.classList.remove("invalid");
+    refreshQuickNotes(t.value);
   }
 });
 
 document.getElementById("queue").addEventListener("click", e => {
   const b = e.target.closest(".q-row"); if (!b) return;
-  current = +b.dataset.i; chgQuery = ""; renderQueue(); renderForm();
+  current = +b.dataset.i; chgQuery = ""; userPicked = true; renderQueue(); renderForm();
   document.querySelector(".work").scrollTop = 0;
-});
-document.getElementById("qTabs").addEventListener("click", e => {
-  const b = e.target.closest(".tab"); if (!b) return;
-  qFilter = b.dataset.f; renderQueue();
 });
 document.getElementById("qSearch").addEventListener("input", e => { qSearch = e.target.value; renderQueue(); });
 
@@ -671,9 +1076,10 @@ function toast(msg) {
   el.textContent = msg; el.classList.add("show");
   clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
 }
-document.getElementById("draftBtn").addEventListener("click", () => { saveState(); toast(`Draft saved for ${people[current].pid}.`); });
+document.getElementById("draftBtn").addEventListener("click", () => { if (!cur()) return; saveState(); toast(`Draft saved for ${cur().pid}.`); });
 form.addEventListener("submit", e => {
   e.preventDefault();
+  if (!cur() || cur().submitted) return;   // already submitted (e.g. Enter pressed in the change search): it's locked
   const p = people[current], miss = missingKeys(p);
   form.querySelectorAll(".invalid").forEach(r => r.classList.remove("invalid"));
   if (miss.length) {
@@ -686,24 +1092,33 @@ form.addEventListener("submit", e => {
   }
   p.submitted = true; p.review = "Complete"; p.completedAt = Date.now(); p.startedAt = p.startedAt || p.completedAt;
   markDirty(p.pid);
-  // Go straight to the first "Not Started" person in the queue (queue order), if there is one.
-  const next = people.findIndex(x => x.review === "Not Started");
+  // Go straight to the next review that needs work (Started first, then Not Started), or "All caught up".
+  const next = firstOpen();
+  current = next; chgQuery = ""; userPicked = true;
   if (next >= 0) {
-    current = next; chgQuery = "";
-    if (qFilter !== "all" && qFilter !== "Not Started") qFilter = "all";        // make sure they're visible in the queue
+    // (the queue moves to the next review's day by itself)
     if (qSearch && !people[next].pid.includes(qSearch.trim().toUpperCase())) { qSearch = ""; document.getElementById("qSearch").value = ""; }
   }
   renderQueue(); renderForm();
+  document.querySelector(".work").scrollTop = 0; window.scrollTo(0, 0);
   if (next >= 0) {
-    document.querySelector(".work").scrollTop = 0; window.scrollTo(0, 0);
     document.querySelector('.q-row[aria-current="true"]')?.scrollIntoView({ block: "nearest" });
     toast(`Submitted ${p.pid}. Next up: ${people[next].pid}.`);
   } else {
-    toast(`Submitted ${p.pid}. No Not Started reviews left.`);
+    toast(`Submitted ${p.pid}. That's every review assigned so far.`);
   }
 });
 
+// Show the last known daily assignments right away; the latest ones load from the server below.
+const lastLinks = cachedLinks();
+if (Array.isArray(lastLinks)) setQueue(lastLinks);
+else if (!IS_WEB) people = DEFAULT_PIDS.map(pid => person(pid, "Not Started"));   // opened as a local file
 const hadLocal = loadState();
+// Open the review that needs work next, not the last one viewed (which is often the one just finished).
+const lastViewed = cur()?.pid;
+current = firstOpen();
+if (cur()?.pid !== lastViewed) savedScroll = null;     // the saved scroll position belonged to another review
+if (!IS_WEB) linksState = "ready";
 document.getElementById("qSearch").value = qSearch;
 renderQueue(); renderForm();
 restoreScroll();
@@ -729,7 +1144,9 @@ function markDirty(pid) {
 }
 async function pushDirty() {
   if (!dirty.size) return;
-  const ids = [...dirty]; dirty.clear(); ids.forEach(id => inflight.add(id));
+  const ids = [...dirty].filter(pid => people.some(p => p.pid === pid)); dirty.clear();   // skip people no longer in the queue
+  if (!ids.length) { setSync("ok", "All changes saved"); return; }
+  ids.forEach(id => inflight.add(id));
   const body = { people: Object.fromEntries(ids.map(pid => [pid, pick(people.find(p => p.pid === pid))])) };
   try {
     const r = await fetch(API, { method: "POST", headers: { "Content-Type": "application/json", "x-edit-key": editKey() }, body: JSON.stringify(body) });
@@ -774,6 +1191,45 @@ async function pullRemote(initial) {
     setSync("error", "Offline: saved on this device");
   } finally { pulling = false; }
 }
+// Loads the admin's daily assignments (see admin.html). Keeps the current queue if the server can't be reached.
+async function pullLinks() {
+  if (!ONLINE) return;
+  const wasLoaded = linksState === "ready";
+  try {
+    const r = await fetch("api/links", { cache: "no-store" });
+    if (!r.ok) throw new Error(r.status);
+    const links = (await r.json()).links;
+    if (!Array.isArray(links)) throw new Error("bad response");
+    try { localStorage.setItem(LINKS_KEY, JSON.stringify(links)); } catch (e) {}
+    linksState = "ready";
+    const before = cur()?.pid, xferBefore = cur()?.transferredAt || null;
+    if (setQueue(links) || !wasLoaded) {
+      renderQueue();
+      if (cur()?.pid !== before || !cur()) renderForm();
+      else if ((cur().transferredAt || null) !== xferBefore) applyLock(cur());   // just transferred (or un-transferred) by the admin
+    }
+  } catch (e) {
+    /* offline: keep the queue we have */
+    if (!wasLoaded) { linksState = "error"; renderQueue(); if (!cur()) renderForm(); }
+  }
+}
+// Loads the option lists the admin manages (Changes Made options and Quick notes).
+// The form is redrawn only when they changed, and not while the reviewer is typing.
+let optionsPending = false;
+async function pullOptions() {
+  if (!ONLINE) return;
+  try {
+    const r = await fetch("api/options", { cache: "no-store" });
+    if (!r.ok) return;
+    const o = await r.json();
+    if (setOptions(o)) optionsPending = true;
+    try { localStorage.setItem(OPTIONS_KEY, JSON.stringify({ changes: CHANGE_TAGS, notes: QUICK_NOTES })); } catch (e) {}
+  } catch (e) { /* offline: keep the lists we have */ }
+  const typing = ["notes", "chgSearch"].includes(document.activeElement?.id);
+  if (optionsPending && !typing && cur()) { optionsPending = false; renderForm(); }
+  else if (optionsPending && !cur()) optionsPending = false;
+}
+const refresh = () => Promise.all([pullLinks(), pullOptions()]).then(() => pullRemote(false));
 (async () => {
   // No answers saved in this browser yet: start from data.json published with the site (if there is one).
   if (!hadLocal) {
@@ -783,10 +1239,18 @@ async function pullRemote(initial) {
     } catch (e) { /* no data.json, or opened as a local file: keep the blank form */ }
   }
   if (ONLINE) {
+    await Promise.all([pullLinks(), pullOptions()]);
     await pullRemote(true);
-    setInterval(() => { if (!document.hidden) pullRemote(false); }, 15000);
-    document.addEventListener("visibilitychange", () => { if (!document.hidden) pullRemote(false); });
-    window.addEventListener("online", () => { pushDirty(); pullRemote(false); });
+    // Now that the latest assignments and answers are in, open the review that needs work next,
+    // unless the reviewer already picked one while the page was loading.
+    if (!userPicked && linksState === "ready") {
+      const before = cur()?.pid;
+      current = firstOpen();
+      if (cur()?.pid !== before) { renderQueue(); renderForm(); document.querySelector(".work").scrollTop = 0; }
+    }
+    setInterval(() => { if (!document.hidden) refresh(); }, 15000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+    window.addEventListener("online", () => { pushDirty(); refresh(); });
   }
 })();
 
