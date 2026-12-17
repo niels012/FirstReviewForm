@@ -56,13 +56,27 @@ body { margin: 0; background: var(--canvas); color: var(--text); font-family: va
 .card-b { padding: 12px 18px 16px; }
 .banner { padding: 10px 14px; border-radius: 10px; border: 1px solid #fecdca; background: #fef3f2; color: #b42318; font-size: 13px; }
 
-.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-sm); padding: 14px 16px; }
 .stat-l { font-size: 12.5px; color: var(--muted); font-weight: 500; }
 .stat-v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; letter-spacing: -.01em; }
 .stat-s { font-size: 12px; color: var(--muted); margin-top: 2px; }
 .stat.hi .stat-v { color: var(--accent); }
 
+.form-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.field { display: flex; flex-direction: column; gap: 4px; }
+.field.grow { flex: 1; min-width: 180px; }
+.field > span { font-size: 12.5px; font-weight: 500; color: var(--text-2); }
+.input { background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px; padding: 7px 10px; font-size: 13.5px; color: var(--text); font-family: inherit; box-shadow: var(--shadow-sm); width: 100%; }
+.input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
+.input.bad { border-color: #d92d20; }
+.input.amt { width: 150px; }
+.hint { font-size: 12.5px; color: var(--muted); margin-top: 10px; min-height: 19px; }
+.hint.err { color: #d92d20; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; padding: 7px 16px; font-size: 13.5px; }
+.btn.primary:hover:not(:disabled) { background: var(--accent-hover); }
+.btn.primary:disabled { opacity: .5; cursor: not-allowed; }
+.btn.danger { color: #b42318; }
 table { width: 100%; border-collapse: collapse; }
 th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
 td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; font-variant-numeric: tabular-nums; }
@@ -117,10 +131,35 @@ th.r, td.r { text-align: right; }
 
   <div class="stats">
     <div class="stat hi"><div class="stat-l">Amount owed</div><div class="stat-v" id="sTotal">–</div><div class="stat-s" id="sTotalSub"></div></div>
+    <div class="stat"><div class="stat-l">Paid so far</div><div class="stat-v" id="sPaid">–</div><div class="stat-s" id="sPaidSub"></div></div>
+    <div class="stat"><div class="stat-l">Balance</div><div class="stat-v" id="sBalance">–</div><div class="stat-s" id="sBalanceSub"></div></div>
     <div class="stat"><div class="stat-l">Completed links</div><div class="stat-v" id="sLinks">–</div><div class="stat-s">reviews marked Complete</div></div>
     <div class="stat"><div class="stat-l">Transferred</div><div class="stat-v" id="sXfer">–</div><div class="stat-s">links handed over</div></div>
     <div class="stat"><div class="stat-l">Not yet transferred</div><div class="stat-v" id="sPending">–</div><div class="stat-s">complete, still with you</div></div>
   </div>
+
+  <section class="card" aria-labelledby="payTitle">
+    <header class="card-h"><div><h2 id="payTitle">Record a payment</h2><p>Enter an amount you have already paid the reviewer.</p></div></header>
+    <div class="card-b">
+      <form class="form-row" id="payForm" autocomplete="off">
+        <label class="field"><span>Amount (₱)</span><input type="number" class="input amt" id="payAmount" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" required></label>
+        <label class="field"><span>Date paid</span><input type="date" class="input" id="payDate" required style="width:auto"></label>
+        <label class="field grow"><span>Note (optional)</span><input type="text" class="input" id="payNote" maxlength="200" placeholder="e.g. GCash, week 1"></label>
+        <button type="submit" class="btn primary" id="paySave">Save payment</button>
+      </form>
+      <div class="hint" id="payHint"></div>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="madeTitle">
+    <header class="card-h"><div><h2 id="madeTitle">Payments made</h2><p>Newest first. Remove one only if it was recorded by mistake.</p></div></header>
+    <div class="card-b table-wrap">
+      <table>
+        <thead><tr><th>Date paid</th><th class="r">Amount</th><th>Note</th><th><span class="muted">Action</span></th></tr></thead>
+        <tbody id="paid"></tbody>
+      </table>
+    </div>
+  </section>
 
   <section class="card" aria-labelledby="weeksTitle">
     <header class="card-h"><div><h2 id="weeksTitle">By week</h2><p>Each week runs Monday to Friday, by the day a review was completed.</p></div></header>
@@ -148,7 +187,7 @@ th.r, td.r { text-align: right; }
 const RATE = 20;
 const PID_RE = /^[A-Z0-9]{4}-[A-Z0-9]{3,4}$/;
 
-const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
+const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 2 });
 const fmtDay = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
 const fmtMD = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
 const fmtStamp = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
@@ -163,6 +202,59 @@ function weekOf(ms) {
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const $ = id => document.getElementById(id);
+const KEY_STORE = "branches-to-tree-admin-key"; // same key as the admin page, so one passcode works on both
+const parse = s => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+let payments = [], linked = [];                 // payments made so far; completed links (for the owed amount)
+const adminKey = () => { try { return localStorage.getItem(KEY_STORE) || ""; } catch (e) { return ""; } };
+const setKey = k => { try { localStorage.setItem(KEY_STORE, k); } catch (e) {} };
+function hint(msg, isErr) { const h = $("payHint"); h.textContent = msg || ""; h.classList.toggle("err", !!isErr); }
+// Sends a change to the server. Asks for the admin passcode if one is needed (same as the admin page).
+async function postPayments(body) {
+  for (;;) {
+    const r = await fetch("/api/payments", { method: "POST", headers: { "Content-Type": "application/json", "x-admin-key": adminKey() }, body: JSON.stringify(body) });
+    if (r.status === 401) {
+      const k = prompt(adminKey() ? "That passcode didn't work. Enter the admin passcode:" : "Enter the admin passcode:");
+      if (!k) throw new Error("Not saved: the admin passcode is needed.");
+      setKey(k.trim()); continue;
+    }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || `Not saved (error ${r.status}).`);
+    return j;
+  }
+}
+function renderPaid() {
+  $("paid").innerHTML = payments.length ? payments.map(p => `<tr>
+      <td>${esc(fmtDay.format(parse(p.paidOn)))}</td>
+      <td class="r">${esc(peso.format(p.amount))}</td>
+      <td class="muted">${esc(p.note || "")}</td>
+      <td class="r"><button type="button" class="btn danger" data-del="${p.id}" aria-label="Remove payment of ${esc(peso.format(p.amount))}">Remove</button></td></tr>`).join("")
+    : `<tr><td colspan="4" class="empty">No payments recorded yet.</td></tr>`;
+}
+$("payForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const amount = Number($("payAmount").value), date = $("payDate").value, note = $("payNote").value.trim();
+  $("payAmount").classList.toggle("bad", !(amount > 0));
+  if (!(amount > 0)) { hint("Enter an amount greater than 0.", true); $("payAmount").focus(); return; }
+  if (!date) { hint("Pick the date you paid.", true); $("payDate").focus(); return; }
+  $("paySave").disabled = true;
+  try {
+    const j = await postPayments({ action: "add", amount, paidOn: date, note });
+    payments = j.payments || [];
+    $("payAmount").value = ""; $("payNote").value = "";
+    render(linked);
+    hint(`Saved ${peso.format(amount)} paid on ${fmtDay.format(parse(date))}.`);
+    $("payAmount").focus();
+  } catch (err) { hint(err.message, true); }
+  finally { $("paySave").disabled = false; }
+});
+$("paid").addEventListener("click", async e => {
+  const b = e.target.closest("[data-del]"); if (!b) return;
+  const id = Number(b.dataset.del), p = payments.find(x => x.id === id); if (!p) return;
+  if (!confirm(`Remove the ${peso.format(p.amount)} payment from ${fmtDay.format(parse(p.paidOn))}? Use this only if it was recorded by mistake.`)) return;
+  try { const j = await postPayments({ action: "delete", id }); payments = j.payments || []; render(linked); hint("Payment removed."); }
+  catch (err) { hint(err.message, true); }
+});
+$("payDate").value = ymd(new Date());
 
 function setSync(state, text) { const el = $("sync"); el.dataset.state = state; el.textContent = text; }
 function showError(msg) { const b = $("errBanner"); b.hidden = !msg; b.textContent = msg || ""; }
@@ -188,6 +280,13 @@ function render(items) {
   $("sLinks").textContent = n;
   $("sXfer").textContent = xfer;
   $("sPending").textContent = pending;
+  const paid = Math.round(payments.reduce((s, p) => s + p.amount, 0) * 100) / 100;
+  const balance = Math.round((total - paid) * 100) / 100;
+  $("sPaid").textContent = peso.format(paid);
+  $("sPaidSub").textContent = payments.length ? `${payments.length} payment${payments.length === 1 ? "" : "s"}` : "Nothing recorded yet";
+  $("sBalance").textContent = peso.format(Math.abs(balance));
+  $("sBalanceSub").textContent = balance > 0 ? "still to pay" : balance < 0 ? "overpaid" : n ? "all paid up" : "";
+  renderPaid();
 
   // Weekly summary, newest week first
   const weeks = new Map();
@@ -224,7 +323,11 @@ async function load() {
     const lj = await lr.json(), dj = await dr.json();
     showError("");
     setSync("ok", `Updated ${fmtStamp.format(new Date())}`);
-    render(completedLinks(lj.links || [], dj.people || {}));
+    const pr = await fetch("/api/payments", { cache: "no-store" });
+    if (!pr.ok) throw new Error(`Could not load payments (error ${pr.status}).`);
+    payments = (await pr.json()).payments || [];
+    linked = completedLinks(lj.links || [], dj.people || {});
+    render(linked);
   } catch (e) {
     setSync("error", "Offline");
     showError(e.message && !/fetch/i.test(e.message) ? e.message : "Can't reach the server. Check your connection.");
