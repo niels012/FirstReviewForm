@@ -520,7 +520,7 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
 </dialog>
 <dialog class="dlg" id="payDlg" aria-labelledby="payDlgTitle">
   <header class="dlg-h">
-    <div><h2 id="payDlgTitle">Pay details</h2><p id="payDlgSub"></p></div>
+    <div><h2 id="payDlgTitle">Your pay</h2><p id="payDlgSub"></p></div>
     <button type="button" class="dlg-x" id="payClose" aria-label="Close">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
     </button>
@@ -1032,23 +1032,23 @@ async function renderPayDetails() {
     const total = n * RATE;
     const paid = Math.round(payList.reduce((s, p) => s + p.amount, 0) * 100) / 100;
     const balance = Math.round((total - paid) * 100) / 100;
-    sub.textContent = `${payPeso.format(RATE)} per completed link. Only reviews marked Complete count.`;
+    sub.textContent = `You're paid ${payPeso.format(RATE)} for each review you complete. Only reviews marked Complete count.`;
     body.innerHTML =
       `<section class="dlg-sec"><div class="tiles pay-tiles">` +
-        payTile("Amount owed", esc(payPeso.format(total)), n ? `${n} link${n === 1 ? "" : "s"} × ${esc(payPeso.format(RATE))}` : "Nothing completed yet") +
-        payTile("Paid so far", esc(payPeso.format(paid)), payList.length ? `${payList.length} payment${payList.length === 1 ? "" : "s"}` : "Nothing recorded yet") +
-        payTile("Balance", esc(payPeso.format(Math.abs(balance))), balance > 0 ? "still to pay" : balance < 0 ? "overpaid" : n ? "all paid up" : "") +
-        payTile("Completed links", n, "reviews marked Complete") +
+        payTile("You're owed", esc(payPeso.format(total)), n ? `${n} review${n === 1 ? "" : "s"} × ${esc(payPeso.format(RATE))}` : "No completed reviews yet") +
+        payTile("You've been paid", esc(payPeso.format(paid)), payList.length ? `${payList.length} payment${payList.length === 1 ? "" : "s"}` : "Nothing received yet") +
+        payTile("Still to receive", esc(payPeso.format(Math.abs(balance))), balance > 0 ? "still to come to you" : balance < 0 ? "you've been paid ahead" : n ? "all paid up" : "") +
+        payTile("Reviews completed", n, "marked Complete") +
       `</div></section>` +
-      `<section class="dlg-sec"><h3>Payments made <small>Newest first</small></h3>` +
+      `<section class="dlg-sec"><h3>Payments you've received <small>Newest first</small></h3>` +
       (payList.length
         ? `<table class="pay-tbl"><thead><tr><th>Date paid</th><th class="r">Amount</th><th>Note</th></tr></thead><tbody>` +
           payList.map(p => `<tr><td>${esc(payDayFmt.format(parseDay(p.paidOn)))}</td><td class="r">${esc(payPeso.format(p.amount))}</td><td>${esc(p.note || "")}</td></tr>`).join("") +
           `</tbody></table>`
-        : `<p class="pay-note">No payments recorded yet.</p>`) +
+        : `<p class="pay-note">No payments received yet.</p>`) +
       `</section>`;
   } catch (e) {
-    body.innerHTML = `<p class="pay-note">Can't load pay details right now. Check your connection and try again.</p>`;
+    body.innerHTML = `<p class="pay-note">Can't load your pay right now. Check your connection and try again.</p>`;
   }
 }
 document.getElementById("payBtn").addEventListener("click", () => { payDlg.showModal(); renderPayDetails(); });
