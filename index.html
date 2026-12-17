@@ -170,8 +170,12 @@ button, input, textarea { font: inherit; color: inherit; }
 .stats-btns { display: flex; align-items: center; gap: 2px; }
 
 /* Pay details dialog */
-.tiles.pay-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-@media (max-width: 640px) { .tiles.pay-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.tiles.pay-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 640px) { .tiles.pay-tiles { grid-template-columns: repeat(1, minmax(0, 1fr)); } }
+.pay-hero { background: var(--accent); color: #fff; border-radius: 14px; padding: 22px 24px; }
+.pay-hero-l { font-size: 14px; font-weight: 600; opacity: .9; }
+.pay-hero-v { font-size: 64px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums; margin: 4px 0; overflow-wrap: anywhere; }
+.pay-hero-s { font-size: 14px; opacity: .9; }
 .pay-note { margin: 0; font-size: 13px; color: var(--muted); }
 .pay-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .pay-tbl th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
@@ -1033,11 +1037,16 @@ async function renderPayDetails() {
     const paid = Math.round(payList.reduce((s, p) => s + p.amount, 0) * 100) / 100;
     const balance = Math.round((total - paid) * 100) / 100;
     sub.textContent = `You're paid ${payPeso.format(RATE)} for each review you complete. Only reviews marked Complete count.`;
+    const balanceSub = balance > 0 ? "still to come to you" : balance < 0 ? "you've been paid ahead" : n ? "all paid up" : "";
     body.innerHTML =
+      `<section class="dlg-sec pay-hero">
+        <div class="pay-hero-l">Still to receive</div>
+        <div class="pay-hero-v">${esc(payPeso.format(Math.abs(balance)))}</div>
+        <div class="pay-hero-s">${esc(balanceSub)}</div>
+      </section>` +
       `<section class="dlg-sec"><div class="tiles pay-tiles">` +
         payTile("You're owed", esc(payPeso.format(total)), n ? `${n} review${n === 1 ? "" : "s"} × ${esc(payPeso.format(RATE))}` : "No completed reviews yet") +
         payTile("You've been paid", esc(payPeso.format(paid)), payList.length ? `${payList.length} payment${payList.length === 1 ? "" : "s"}` : "Nothing received yet") +
-        payTile("Still to receive", esc(payPeso.format(Math.abs(balance))), balance > 0 ? "still to come to you" : balance < 0 ? "you've been paid ahead" : n ? "all paid up" : "") +
         payTile("Reviews completed", n, "marked Complete") +
       `</div></section>` +
       `<section class="dlg-sec"><h3>Payments you've received <small>Newest first</small></h3>` +
