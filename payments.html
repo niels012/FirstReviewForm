@@ -266,6 +266,7 @@ function completedLinks(links, people) {
   for (const [pid, a] of Object.entries(people || {})) {
     if (!PID_RE.test(pid) || a.review !== "Complete" || !a.completedAt) continue;
     const l = byPid.get(pid);
+    if (!l) continue;   // only links still in the admin's list are paid (matches the admin's count)
     out.push({ pid, completedAt: a.completedAt, transferredAt: l?.transferredAt || null });
   }
   return out.sort((x, y) => y.completedAt - x.completedAt);

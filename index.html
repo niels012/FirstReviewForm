@@ -167,6 +167,16 @@ button, input, textarea { font: inherit; color: inherit; }
   color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
 .link-btn:hover { background: var(--accent-soft); }
 .link-btn:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+.stats-btns { display: flex; align-items: center; gap: 2px; }
+
+/* Pay details dialog */
+.tiles.pay-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 640px) { .tiles.pay-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pay-note { margin: 0; font-size: 13px; color: var(--muted); }
+.pay-tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.pay-tbl th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+.pay-tbl td { padding: 8px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; }
+.pay-tbl .r { text-align: right; }
 
 /* Daily stats dialog */
 .dlg { width: min(760px, calc(100% - 32px)); max-height: calc(100% - 48px); padding: 0; border: 1px solid var(--border); border-radius: 14px;
@@ -432,9 +442,14 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
     <section class="stats" aria-label="My stats">
       <div class="stats-h">
         <h2>My stats</h2>
-        <button type="button" class="link-btn" id="dailyBtn" aria-haspopup="dialog">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17V11"/><path d="M13 17V7"/><path d="M18 17v-4"/></svg>
-          Daily stats</button>
+        <div class="stats-btns">
+          <button type="button" class="link-btn" id="dailyBtn" aria-haspopup="dialog">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M8 17V11"/><path d="M13 17V7"/><path d="M18 17v-4"/></svg>
+            Daily stats</button>
+          <button type="button" class="link-btn" id="payBtn" aria-haspopup="dialog">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M16 14.5h2"/></svg>
+            Pay details</button>
+        </div>
       </div>
       <div id="stats"></div>
       <div class="data-btns">
@@ -502,6 +517,15 @@ textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
     </button>
   </header>
   <div class="dlg-b" id="dailyBody"></div>
+</dialog>
+<dialog class="dlg" id="payDlg" aria-labelledby="payDlgTitle">
+  <header class="dlg-h">
+    <div><h2 id="payDlgTitle">Pay details</h2><p id="payDlgSub"></p></div>
+    <button type="button" class="dlg-x" id="payClose" aria-label="Close">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
+  </header>
+  <div class="dlg-b" id="payBody"></div>
 </dialog>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
@@ -987,6 +1011,49 @@ document.getElementById("dailyBtn").addEventListener("click", () => { dailyDlg.s
 document.getElementById("dailyClose").addEventListener("click", () => dailyDlg.close());
 dailyDlg.addEventListener("click", e => { if (e.target === dailyDlg) dailyDlg.close(); });   // click on the dimmed backdrop
 window.addEventListener("resize", () => { if (dailyDlg.open) drawDailyChart(dailyData()); });
+
+// ---- Pay details (the "Pay details" button in My stats) ----
+// Same numbers as the admin's payments page: RATE pesos per completed link, less what the admin has paid so far.
+const RATE = 20;
+const payDlg = document.getElementById("payDlg");
+const payPeso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 2 });
+const payDayFmt = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+const payTile = (lbl, val, sub) => `<div class="tile"><div class="t-lbl">${lbl}</div><div class="t-val">${val}</div><div class="t-sub">${sub}</div></div>`;
+async function renderPayDetails() {
+  const body = document.getElementById("payBody"), sub = document.getElementById("payDlgSub");
+  if (!ONLINE) { sub.textContent = ""; body.innerHTML = `<p class="pay-note">Pay details are only available when the form is opened on the website.</p>`; return; }
+  body.innerHTML = `<p class="pay-note">Loading…</p>`;
+  try {
+    const [dr, pr, lr] = await Promise.all([fetch("api/data", { cache: "no-store" }), fetch("api/payments", { cache: "no-store" }), fetch("api/links", { cache: "no-store" })]);
+    if (!dr.ok || !pr.ok || !lr.ok) throw new Error("load failed");
+    const dbPeople = (await dr.json()).people || {}, payList = (await pr.json()).payments || [];
+    const listed = new Set(((await lr.json()).links || []).map(l => l.pid));   // only links still in the admin's list are paid
+    const n = Object.entries(dbPeople).filter(([pid, a]) => PID_RE.test(pid) && listed.has(pid) && a.review === "Complete" && a.completedAt).length;
+    const total = n * RATE;
+    const paid = Math.round(payList.reduce((s, p) => s + p.amount, 0) * 100) / 100;
+    const balance = Math.round((total - paid) * 100) / 100;
+    sub.textContent = `${payPeso.format(RATE)} per completed link. Only reviews marked Complete count.`;
+    body.innerHTML =
+      `<section class="dlg-sec"><div class="tiles pay-tiles">` +
+        payTile("Amount owed", esc(payPeso.format(total)), n ? `${n} link${n === 1 ? "" : "s"} × ${esc(payPeso.format(RATE))}` : "Nothing completed yet") +
+        payTile("Paid so far", esc(payPeso.format(paid)), payList.length ? `${payList.length} payment${payList.length === 1 ? "" : "s"}` : "Nothing recorded yet") +
+        payTile("Balance", esc(payPeso.format(Math.abs(balance))), balance > 0 ? "still to pay" : balance < 0 ? "overpaid" : n ? "all paid up" : "") +
+        payTile("Completed links", n, "reviews marked Complete") +
+      `</div></section>` +
+      `<section class="dlg-sec"><h3>Payments made <small>Newest first</small></h3>` +
+      (payList.length
+        ? `<table class="pay-tbl"><thead><tr><th>Date paid</th><th class="r">Amount</th><th>Note</th></tr></thead><tbody>` +
+          payList.map(p => `<tr><td>${esc(payDayFmt.format(parseDay(p.paidOn)))}</td><td class="r">${esc(payPeso.format(p.amount))}</td><td>${esc(p.note || "")}</td></tr>`).join("") +
+          `</tbody></table>`
+        : `<p class="pay-note">No payments recorded yet.</p>`) +
+      `</section>`;
+  } catch (e) {
+    body.innerHTML = `<p class="pay-note">Can't load pay details right now. Check your connection and try again.</p>`;
+  }
+}
+document.getElementById("payBtn").addEventListener("click", () => { payDlg.showModal(); renderPayDetails(); });
+document.getElementById("payClose").addEventListener("click", () => payDlg.close());
+payDlg.addEventListener("click", e => { if (e.target === payDlg) payDlg.close(); });   // click on the dimmed backdrop
 
 function updateProgress() {
   const p = cur(); if (!p) return;
