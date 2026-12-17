@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Payments · Branches to Tree</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&display=swap">
+<style>
+/* Same look as the admin page (admin.html). */
+:root {
+  --canvas: #f4f5f7; --surface: #ffffff; --surface-2: #f8f9fb; --hover: #f2f4f7; --border: #e4e7ec; --border-strong: #d0d5dd;
+  --text: #101828; --text-2: #344054; --muted: #667085;
+  --accent: #2563eb; --accent-hover: #1d4ed8; --accent-soft: #eef4ff; --accent-ring: rgba(37, 99, 235, .28);
+  --yes: #067647; --yes-bg: #ecfdf3;
+  --b-assigned-bg: #eff4ff; --b-assigned: #1d4ed8; --b-done-bg: #f4f3ff; --b-done: #5925dc;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, .05); --shadow-md: 0 4px 12px rgba(16, 24, 40, .08);
+  --font: "Inter", "Segoe UI", system-ui, sans-serif; --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --canvas: #0c1015; --surface: #151a21; --surface-2: #1b212a; --hover: #1f2630; --border: #29303b; --border-strong: #39424f;
+    --text: #e8ebf0; --text-2: #c3c9d2; --muted: #8d96a3; --accent: #6d9bf5; --accent-hover: #8ab0f8; --accent-soft: #19243a; --accent-ring: rgba(109, 155, 245, .35);
+    --yes: #6ce9a6; --yes-bg: #0f2a1d;
+    --b-assigned-bg: #19243a; --b-assigned: #8ab0f8; --b-done-bg: #241c3d; --b-done: #bda6ff;
+    --shadow-sm: 0 1px 2px rgba(0,0,0,.35); --shadow-md: 0 6px 18px rgba(0,0,0,.4);
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--text); font-family: var(--font); font-size: 14px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+[hidden] { display: none !important; }
+
+.topbar { height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 20px; background: var(--surface); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 10; }
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.logo { flex: none; width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: var(--accent); color: #fff; }
+.brand-name { font-weight: 700; font-size: 15px; letter-spacing: -.01em; white-space: nowrap; }
+.brand-sep { color: var(--border-strong); }
+.brand-sub { color: var(--muted); font-weight: 500; white-space: nowrap; }
+.top-right { display: flex; align-items: center; gap: 14px; }
+.toplink { color: var(--accent); font-weight: 500; font-size: 13px; text-decoration: none; white-space: nowrap; }
+.toplink:hover { text-decoration: underline; }
+.sync { font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.sync[data-state="error"] { color: #b42318; }
+
+.wrap { max-width: 1040px; margin: 0 auto; padding: 20px 24px 48px; display: grid; gap: 16px; }
+.page-title { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.page-sub { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-sm); min-width: 0; }
+.card-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 14px 18px 0; }
+.card-h h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.card-h p { margin: 2px 0 0; font-size: 12.5px; color: var(--muted); }
+.card-b { padding: 12px 18px 16px; }
+.banner { padding: 10px 14px; border-radius: 10px; border: 1px solid #fecdca; background: #fef3f2; color: #b42318; font-size: 13px; }
+
+.stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow-sm); padding: 14px 16px; }
+.stat-l { font-size: 12.5px; color: var(--muted); font-weight: 500; }
+.stat-v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; margin-top: 2px; letter-spacing: -.01em; }
+.stat-s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.stat.hi .stat-v { color: var(--accent); }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+td { padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; font-variant-numeric: tabular-nums; }
+tr.total td { font-weight: 700; border-bottom: 0; background: var(--surface-2); }
+th.r, td.r { text-align: right; }
+.pid { font-family: var(--mono); font-weight: 700; font-size: 13.5px; letter-spacing: .02em; }
+.muted { color: var(--muted); font-size: 12.5px; }
+.empty { padding: 28px 12px; text-align: center; color: var(--muted); }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 1px 8px 1px 7px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.b-done { background: var(--b-done-bg); color: var(--b-done); }
+.b-xfer { background: var(--yes-bg); color: var(--yes); }
+.b-assigned { background: var(--b-assigned-bg); color: var(--b-assigned); }
+.table-wrap { overflow-x: auto; }
+.btn { border: 1px solid var(--border-strong); background: var(--surface); color: var(--text-2); font-weight: 600; font-size: 12.5px; padding: 4px 10px; border-radius: 8px; cursor: pointer; box-shadow: var(--shadow-sm); }
+.btn:hover { background: var(--hover); }
+.btn:focus-visible, .toplink:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+
+@media (max-width: 760px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .brand-sep, .brand-sub { display: none; }
+  .topbar { padding: 0 16px; }
+  .wrap { padding: 16px 16px 40px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-7"/><path d="M12 15 8 11"/><path d="m12 13 4-4"/><path d="M7 16.5A5 5 0 0 1 6 7a6 6 0 0 1 12 0 5 5 0 0 1-1 9.5Z"/></svg>
+    </span>
+    <span class="brand-name">Branches to Tree</span>
+    <span class="brand-sep" aria-hidden="true">/</span>
+    <span class="brand-sub">Payments</span>
+  </div>
+  <div class="top-right">
+    <span class="sync" id="sync" role="status" aria-live="polite">Loading…</span>
+    <a class="toplink" href="/admin">← Admin</a>
+    <a class="toplink" href="/">Reviewer view →</a>
+  </div>
+</header>
+
+<main class="wrap">
+  <div>
+    <h1 class="page-title">Reviewer payments</h1>
+    <p class="page-sub" id="rateNote"></p>
+  </div>
+  <div class="banner" id="errBanner" hidden></div>
+
+  <div class="stats">
+    <div class="stat hi"><div class="stat-l">Amount owed</div><div class="stat-v" id="sTotal">–</div><div class="stat-s" id="sTotalSub"></div></div>
+    <div class="stat"><div class="stat-l">Completed links</div><div class="stat-v" id="sLinks">–</div><div class="stat-s">reviews marked Complete</div></div>
+    <div class="stat"><div class="stat-l">Transferred</div><div class="stat-v" id="sXfer">–</div><div class="stat-s">links handed over</div></div>
+    <div class="stat"><div class="stat-l">Not yet transferred</div><div class="stat-v" id="sPending">–</div><div class="stat-s">complete, still with you</div></div>
+  </div>
+
+  <section class="card" aria-labelledby="weeksTitle">
+    <header class="card-h"><div><h2 id="weeksTitle">By week</h2><p>Each week runs Monday to Friday, by the day a review was completed.</p></div></header>
+    <div class="card-b table-wrap">
+      <table>
+        <thead><tr><th>Week of</th><th class="r">Links</th><th class="r">Amount</th></tr></thead>
+        <tbody id="weeks"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="linksTitle">
+    <header class="card-h"><div><h2 id="linksTitle">Completed links</h2><p>Newest first. Each link is one payment line.</p></div></header>
+    <div class="card-b table-wrap">
+      <table>
+        <thead><tr><th>Person ID</th><th>Completed</th><th>Status</th><th class="r">Amount</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<script>
+// Pesos paid to the reviewer for each completed link. Change this number if the rate changes.
+const RATE = 20;
+const PID_RE = /^[A-Z0-9]{4}-[A-Z0-9]{3,4}$/;
+
+const peso = new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP", maximumFractionDigits: 0 });
+const fmtDay = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+const fmtMD = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" });
+const fmtStamp = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+// Monday of the week a date falls in (local time). Weekend days belong to the week before.
+function weekOf(ms) {
+  const d = new Date(ms); d.setHours(0, 0, 0, 0);
+  const back = (d.getDay() + 6) % 7;            // Mon=0 ... Sun=6
+  d.setDate(d.getDate() - back);
+  return d;
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const $ = id => document.getElementById(id);
+
+function setSync(state, text) { const el = $("sync"); el.dataset.state = state; el.textContent = text; }
+function showError(msg) { const b = $("errBanner"); b.hidden = !msg; b.textContent = msg || ""; }
+
+// Every link whose review is Complete, newest first.
+function completedLinks(links, people) {
+  const byPid = new Map(links.map(l => [l.pid, l]));
+  const out = [];
+  for (const [pid, a] of Object.entries(people || {})) {
+    if (!PID_RE.test(pid) || a.review !== "Complete" || !a.completedAt) continue;
+    const l = byPid.get(pid);
+    out.push({ pid, completedAt: a.completedAt, transferredAt: l?.transferredAt || null });
+  }
+  return out.sort((x, y) => y.completedAt - x.completedAt);
+}
+
+function render(items) {
+  const n = items.length, total = n * RATE;
+  const xfer = items.filter(i => i.transferredAt).length, pending = n - xfer;
+  $("rateNote").textContent = `${peso.format(RATE)} per completed link. Only reviews marked Complete count.`;
+  $("sTotal").textContent = peso.format(total);
+  $("sTotalSub").textContent = n ? `${n} link${n === 1 ? "" : "s"} × ${peso.format(RATE)}` : "Nothing completed yet";
+  $("sLinks").textContent = n;
+  $("sXfer").textContent = xfer;
+  $("sPending").textContent = pending;
+
+  // Weekly summary, newest week first
+  const weeks = new Map();
+  for (const i of items) {
+    const k = ymd(weekOf(i.completedAt));
+    if (!weeks.has(k)) weeks.set(k, { start: weekOf(i.completedAt), n: 0 });
+    weeks.get(k).n++;
+  }
+  const wk = [...weeks.values()].sort((a, b) => b.start - a.start);
+  $("weeks").innerHTML = wk.length ? wk.map(w => {
+    const end = new Date(w.start); end.setDate(end.getDate() + 4);
+    return `<tr><td>${esc(fmtMD.format(w.start))} – ${esc(fmtMD.format(end))}, ${end.getFullYear()}</td>
+      <td class="r">${w.n}</td><td class="r">${esc(peso.format(w.n * RATE))}</td></tr>`;
+  }).join("") + `<tr class="total"><td>Total</td><td class="r">${n}</td><td class="r">${esc(peso.format(total))}</td></tr>`
+    : `<tr><td colspan="3" class="empty">No completed links yet.</td></tr>`;
+
+  $("rows").innerHTML = n ? items.map(i => `<tr>
+      <td><span class="pid">${esc(i.pid)}</span></td>
+      <td>${esc(fmtStamp.format(new Date(i.completedAt)))}</td>
+      <td>${i.transferredAt
+        ? `<span class="badge b-xfer">Transferred</span>`
+        : `<span class="badge b-assigned">Not transferred</span>`}</td>
+      <td class="r">${esc(peso.format(RATE))}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="empty">No completed links yet. Links appear here once a review is marked Complete.</td></tr>`;
+}
+
+async function load() {
+  try {
+    const [lr, dr] = await Promise.all([
+      fetch("/api/links", { cache: "no-store" }),
+      fetch("/api/data", { cache: "no-store" }),
+    ]);
+    if (!lr.ok || !dr.ok) throw new Error(`Could not load payments (error ${lr.ok ? dr.status : lr.status}).`);
+    const lj = await lr.json(), dj = await dr.json();
+    showError("");
+    setSync("ok", `Updated ${fmtStamp.format(new Date())}`);
+    render(completedLinks(lj.links || [], dj.people || {}));
+  } catch (e) {
+    setSync("error", "Offline");
+    showError(e.message && !/fetch/i.test(e.message) ? e.message : "Can't reach the server. Check your connection.");
+  }
+}
+load();
+setInterval(load, 60000);
+</script>
+</body>
+</html>
